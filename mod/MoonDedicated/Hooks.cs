@@ -14,7 +14,7 @@ namespace MoonDedicated
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] internal delegate byte D_BoolInt(int a, IntPtr mi);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] internal delegate ulong D_U64_0(IntPtr mi);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] internal delegate IntPtr D_Ref0(IntPtr mi);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] internal delegate void D_Static2Int(int a, int b, IntPtr mi);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] internal delegate void D_Static2IntObj(int a, int b, IntPtr c, IntPtr mi);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] internal delegate void D_Static1Int(int a, IntPtr mi);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] internal delegate void D_Static1Bool(byte a, IntPtr mi);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] internal delegate byte D_BoolObjObj(IntPtr a, IntPtr b, IntPtr mi);

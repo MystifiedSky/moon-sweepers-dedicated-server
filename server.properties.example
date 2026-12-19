@@ -37,6 +37,13 @@ MOON_STEAM_LISTING=false
 MOON_PAUSE_JOONAS_WHEN_EMPTY=false
 # Frame cap of the headless game (10-120). Steady pacing keeps the simulation in step with players.
 MOON_SERVER_FPS=30
+# Rules used when the save slot is empty and a new world is created (game 1.1+):
+# normal (no research), grind (equipment needs lab research) or creative. Existing worlds keep their rules.
+MOON_WORLD_MODE=normal
+# small | medium | large ; standard | relaxed | challenging (challenging needs medium or large)
+MOON_WORLD_SIZE=medium
+MOON_WORLD_DIFFICULTY=standard
+MOON_WORLD_NAME=Dedicated server
 # Linux only: wine binary used to run the Windows game, and the seconds allowed for a clean stop.
 MOON_WINE=wine
 MOON_STOP_TIMEOUT=120

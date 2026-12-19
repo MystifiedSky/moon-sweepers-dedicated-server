@@ -46,6 +46,7 @@ namespace MoonDedicated
                 else { installed = PlayerClient.Install(); if (installed) { MenuButton.Install(); if (!validateOnly) InGameBrowser.Install(this); } }
                 if (!installed) throw new InvalidOperationException("required plugin installation failed; hooks rolled back");
                 CleaningSync.Install();
+                CrewTrace.Install();
                 if (validateOnly && Cfg.Role == Role.Server && Environment.GetEnvironmentVariable("MOON_NATIVE_CLEANING_CHECKS") == "1") NativeCleaningChecks.Run();
                 validated = true;
                 if (!validateOnly) hooks.Commit();
