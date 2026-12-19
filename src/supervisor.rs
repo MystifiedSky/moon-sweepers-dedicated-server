@@ -61,7 +61,7 @@ impl Supervisor {
     pub fn save_dir(&self, st: Option<&HostState>) -> Option<PathBuf> {
         if let Some(st) = st {
             if !st.save_dir.is_empty() {
-                return Some(PathBuf::from(&st.save_dir));
+                return Some(host_path(&self.s, &st.save_dir));
             }
         }
         guess_save_dir(&self.s)
@@ -787,14 +787,44 @@ pub fn install_redist(s: &Settings, say: &dyn Fn(&str)) {
     }
 }
 
-/// Standard Unity location of the world: <persistentDataPath>/MoonSessions/slot-N.
+/// The mod reports Windows paths (`\\?\Z:\srv\...`). Under Wine, translate them to host
+/// paths: `Z:` is the Unix root, other drives resolve through the prefix's dosdevices links.
+pub fn host_path(s: &Settings, reported: &str) -> PathBuf {
+    if cfg!(windows) {
+        return PathBuf::from(reported);
+    }
+    let p = reported
+        .strip_prefix(r"\\?\")
+        .or_else(|| reported.strip_prefix(r"\\.\"))
+        .unwrap_or(reported);
+    let b = p.as_bytes();
+    if b.len() >= 2 && b[1] == b':' && b[0].is_ascii_alphabetic() {
+        let rest = p[2..].replace('\\', "/");
+        let rest = rest.trim_start_matches('/');
+        let drive = b[0].to_ascii_lowercase();
+        if drive == b'z' {
+            return PathBuf::from("/").join(rest);
+        }
+        return s
+            .wine_prefix
+            .join("dosdevices")
+            .join(format!("{}:", drive as char))
+            .join(rest);
+    }
+    PathBuf::from(p.replace('\\', "/"))
+}
+
+/// Server world location: <data>/world/MoonSessions/slot-normal-N (game 1.1.0 names slots per play mode).
 pub fn guess_save_dir(s: &Settings) -> Option<PathBuf> {
-    Some(
-        s.data_dir
-            .join("world")
-            .join("MoonSessions")
-            .join(format!("slot-{}", s.save_slot)),
-    )
+    Some(s.data_dir.join("world").join("MoonSessions").join(format!(
+        "slot-{}-{}",
+        if s.world_mode == "creative" {
+            "creative"
+        } else {
+            "normal"
+        },
+        s.save_slot
+    )))
 }
 
 /// Read console lines from stdin on a thread.

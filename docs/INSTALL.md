@@ -1,6 +1,6 @@
 # Install
 
-You need a copy of Moon Sweepers 1.0.5 that you own. The server runs **a copy of your own game folder** (the game has no separate server download). Do not share or publish that copy.
+You need a copy of Moon Sweepers 1.1.1 that you own. The server runs **a copy of your own game folder** (the game has no separate server download). Do not share or publish that copy.
 
 ## 0. Prepare a game folder with the mod (once)
 
@@ -14,7 +14,7 @@ You need a copy of Moon Sweepers 1.0.5 that you own. The server runs **a copy of
 
 For a simple local test, extract the kit into a writable folder and run **moon-server.exe**. Keep its `mod/` folder beside it. On first run it detects your installed game (or asks for its folder) and copies it into `server/game`. That source game must already have BepInEx and the Moon Sweepers patcher installed. The server gets `server/server.properties`, `server/data/world` and `server/data/backups`. Later runs reuse those files. Wait for `[moon-ds] READY`, then join **127.0.0.1:27026** through the game's JOIN SERVER menu. Type `stop` in the host console to save, back up and exit. Closing the console forcibly is not a graceful stop.
 
-Your client and server can run together on the same Windows account. **Each server uses `<MOON_DATA_DIR>/world/MoonSessions/slot-N`**, and never loads your personal Unity slot automatically. Different data directories give different worlds. A shared lock prevents concurrent access to the same server storage, including restore and offline backup. To migrate an older world, stop its old host, make a backup, then restore that backup with this server's configuration; old client/default Unity saves are not moved or overwritten automatically.
+Your client and server can run together on the same Windows account. **Each server uses `<MOON_DATA_DIR>/world/MoonSessions/slot-normal-N`**, and never loads your personal Unity slot automatically. Different data directories give different worlds. A shared lock prevents concurrent access to the same server storage, including restore and offline backup. To migrate an older world, stop its old host, make a backup, then restore that backup with this server's configuration; old client/default Unity saves are not moved or overwritten automatically.
 
 For manual setup or AMP-like testing:
 
