@@ -37,6 +37,7 @@ namespace MoonDedicated
         static string snapshotRequestId = "";
         static long snapshotMs;
         static int startAttempts;
+        static bool worldFailed;
         static ulong publishedHash;
         static string saveDir = "";
         static IntPtr setFrameRate, setVsync;
@@ -77,8 +78,11 @@ namespace MoonDedicated
             Hooks.Method(L, "InSteamLobby", 1, (D_BoolU64)IsMember);
             Hooks.Method(L, "CanExchangeWith", 1, (D_BoolU64)IsMember);
             foreach (var n in new[] { "RefreshMembers", "RefreshMembersNow", "RefreshLobby" }) Hooks.Method(L, n, 0, (D_Static0)RefreshMembers);
-            foreach (var n in new[] { "UpdatePresence", "ShareLook", "InviteFriends", "PublishRemovals" }) Hooks.Method(L, n, 0, (D_Static0)Noop);
-            Hooks.Method(L, "Create", 2, (D_Static2Int)NoopCreate);
+            foreach (var n in new[] { "UpdatePresence", "ShareLook", "PublishRemovals" }) Hooks.Method(L, n, 0, (D_Static0)Noop);
+            // 1.1.1: InviteFriends(Privacy initialPrivacy = 0)
+            Hooks.Method(L, "InviteFriends", 1, (D_Static1Int)NoopInt);
+            // 1.1.0: Create(Privacy privacy, int capacity, string password = null)
+            Hooks.Method(L, "Create", 3, (D_Static2IntObj)NoopCreate);
             Hooks.Method(L, "SetPrivacy", 1, (D_Static1Int)NoopInt);
             Hooks.Method(L, "SetReady", 1, (D_Static1Bool)NoopBool);
             Hooks.Method(L, "StartShift", 0, (D_Static0)StartShiftHook);
@@ -169,7 +173,7 @@ namespace MoonDedicated
         static byte IsMember(ulong id, IntPtr mi) => (byte)(Member(id) ? 1 : 0);
         static void RefreshMembers(IntPtr mi) { if (backendReady) PublishMembers(false); }
         static void Noop(IntPtr mi) { }
-        static void NoopCreate(int a, int b, IntPtr mi) { }
+        static void NoopCreate(int privacy, int capacity, IntPtr password, IntPtr mi) { }
         static void NoopInt(int a, IntPtr mi) { }
         static void NoopBool(byte a, IntPtr mi) { }
         static IntPtr NoAvatar(ulong id, IntPtr mi) => IntPtr.Zero;
@@ -589,8 +593,12 @@ namespace MoonDedicated
                 return;
             }
             if (!menu) return;
+            if (worldFailed) return;
             if (startedAt == 0)
             {
+                if (!EnsureWorld()) { phase = "error-startup"; worldFailed = true; return; }
+                int mode = Cfg.WorldMode;
+                Il2.Invoke(Il2.Method(Game.KSaveSlots, "set_Mode", 1), IntPtr.Zero, (IntPtr)(&mode));
                 int slot = Cfg.Slot;
                 Il2.Invoke(Game.M_SetSlot, IntPtr.Zero, (IntPtr)(&slot));
                 Il2.Invoke(Game.M_SessionStartShift, IntPtr.Zero);
@@ -623,6 +631,50 @@ namespace MoonDedicated
             return value.Length == 0 ? "Crewmate" : value;
         }
 
+        // Game 1.1: worlds carry a world.json (name, size, difficulty, catalogue rules) written by
+        // MoonSaveSlots.TryCreate from the main menu. A slot without it is played with Legacy (1.0)
+        // rules: open supply wall, no research tree, no milestones. Create new worlds the same way.
+        static readonly string[] ModeNames = { "legacy", "normal", "creative", "grind" };
+        static bool EnsureWorld()
+        {
+            string dir = SaveDir();
+            if (dir.Length == 0) { lastError = "save folder unknown"; return false; }
+            if (File.Exists(Path.Combine(dir, "world.json")))
+            {
+                Log.Info("world metadata: " + File.ReadAllText(Path.Combine(dir, "world.json")).Trim());
+                return true;
+            }
+            if (Directory.Exists(dir) && Directory.EnumerateFileSystemEntries(dir).Any())
+            {
+                Log.Warn("slot " + Cfg.Slot + " has no world.json: it was created before game 1.1 support and plays with Legacy rules (open supply wall, no research, no milestones). Restore or move it away to create a new " + ModeNames[Cfg.WorldMode] + " world.");
+                return true;
+            }
+            var create = Il2.FindMethod(Game.KSaveSlots, "TryCreate", m => Il2.ParamCount(m) == 6);
+            if (create == IntPtr.Zero) { lastError = "MoonSaveSlots.TryCreate not found"; Log.Error(lastError); return false; }
+            int family = Cfg.WorldMode, size = Cfg.WorldSize, difficulty = Cfg.WorldDifficulty, id = 0;
+            IntPtr error = IntPtr.Zero;
+            var name = Il2.NewString(Cfg.WorldName);
+            bool ok;
+            try { ok = Il2.Bool(Il2.Invoke(create, IntPtr.Zero, (IntPtr)(&family), name, (IntPtr)(&size), (IntPtr)(&difficulty), (IntPtr)(&id), (IntPtr)(&error))); }
+            catch (Exception e) { lastError = "world creation failed: " + e.Message; Log.Error(lastError); return false; }
+            if (!ok) { lastError = "world creation refused: " + (error == IntPtr.Zero ? "unknown" : Il2.ReadString(error)); Log.Error(lastError); return false; }
+            if (id != Cfg.Slot)
+            {
+                // The game picks the first slot without a world *or* leftover game backups
+                // (world/Backups/slot-...). The requested slot is empty: move the new world there.
+                string made = Path.Combine(Path.GetDirectoryName(dir), Cfg.SlotFolder.Substring(0, Cfg.SlotFolder.LastIndexOf('-') + 1) + id);
+                try
+                {
+                    if (Directory.Exists(dir)) Directory.Delete(dir, false);
+                    Directory.Move(made, dir);
+                    Log.Warn("the game created the new world in slot " + id + " (slot " + Cfg.Slot + " still has old game backups); moved it to slot " + Cfg.Slot);
+                }
+                catch (Exception e) { lastError = "the game created the new world in slot " + id + ", not MOON_SLOT=" + Cfg.Slot + ", and it could not be moved: " + e.Message; Log.Error(lastError); return false; }
+            }
+            Log.Info("created a new " + ModeNames[Cfg.WorldMode] + " world '" + Cfg.WorldName + "' in slot " + Cfg.Slot + " (size " + Cfg.WorldSize + ", difficulty " + Cfg.WorldDifficulty + ")");
+            return true;
+        }
+
         static string SaveDir()
         {
             if (saveDir.Length > 0) return saveDir;
@@ -630,7 +682,7 @@ namespace MoonDedicated
             {
                 var app = Il2.Class(Game.CoreImage, "UnityEngine", "Application");
                 var s = Il2.ReadString(Il2.Invoke(Il2.Method(app, "get_persistentDataPath", 0), IntPtr.Zero));
-                if (s.Length > 0) saveDir = Path.Combine(s, "MoonSessions", "slot-" + Cfg.Slot);
+                if (s.Length > 0) saveDir = Path.Combine(s, "MoonSessions", Cfg.SlotFolder);
             }
             catch (Exception e) { Log.Warn("persistentDataPath: " + e.Message); }
             return saveDir;

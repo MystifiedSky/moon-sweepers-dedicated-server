@@ -46,7 +46,8 @@ namespace MoonDedicated
         static D_Bool0 oInLobby, oIsHost, oShift;
         static D_U64_0 oLobbyId, oHostId;
         static D_BoolU64 oIsMember, oInSteamLobby, oCanExchangeWith;
-        static D_Static0 oRefresh1, oRefresh2, oRefresh3, oPresence, oShare, oInvite, oPublishRemovals, oLeave;
+        static D_Static0 oRefresh1, oRefresh2, oRefresh3, oPresence, oShare, oPublishRemovals, oLeave;
+        static D_Static1Int oInvite;
         static D_NextCallback oNext;
 
         public static bool Install()
@@ -66,7 +67,8 @@ namespace MoonDedicated
             oRefresh3 = Hooks.Method(L, "RefreshLobby", 0, (D_Static0)(mi => { if (active) { if (connected) Publish(); } else oRefresh3(mi); }));
             oPresence = Hooks.Method(L, "UpdatePresence", 0, (D_Static0)(mi => { if (!active) oPresence(mi); }));
             oShare = Hooks.Method(L, "ShareLook", 0, (D_Static0)(mi => { if (!active) oShare(mi); }));
-            oInvite = Hooks.Method(L, "InviteFriends", 0, (D_Static0)(mi => { if (!active) oInvite(mi); }));
+            // 1.1.1: InviteFriends(Privacy initialPrivacy = 0)
+            oInvite = Hooks.Method(L, "InviteFriends", 1, (D_Static1Int)((privacy, mi) => { if (!active) oInvite(privacy, mi); }));
             oPublishRemovals = Hooks.Method(L, "PublishRemovals", 0, (D_Static0)(mi => { if (!active) oPublishRemovals(mi); }));
             oLeave = Hooks.Method(L, "Leave", 0, (D_Static0)(mi => { if (active) Disconnect(leaveFailed ? "Left with synchronization unconfirmed." : "You left the server.", !leaveFailed); else oLeave(mi); }));
             originalReturnToMenu = Hooks.Method(Game.KSession, "ReturnToMenu", 0, (D_Static0)(mi => RequestLeave(false, mi)));

@@ -36,6 +36,10 @@ namespace MoonDedicated
         public static HashSet<ulong> AllowedIds = new HashSet<ulong>(); // empty = disabled
         public static bool AllowlistInvalid;
         public static int ServerFps = 30;
+        /// New worlds (1.1+): MoonPlayMode (1 Normal, 2 Creative, 3 Grind), MoonSize (0 Normal/Medium,
+        /// 1 Easy/Small, 2 Hard/Large), MoonDifficulty (0 Standard, 1 Relaxed, 2 Challenging).
+        public static int WorldMode = 1, WorldSize = 0, WorldDifficulty = 0;
+        public static string WorldName = "Dedicated server";
         public static int GamePort = 27025, QueryPort = 27026, MaxPlayers = 8, Slot = 1, AutosaveMinutes = 10;
         public static List<ModReq> RequiredMods = new List<ModReq>();
         public static ModPolicy Policy = ModPolicy.Required;
@@ -44,7 +48,9 @@ namespace MoonDedicated
         public static string RuntimeDir;
         public static string ModDir; // BepInEx/moon-ds (client side files)
         public static string InstanceId = "";
-        public const string GameVersion = "1.0.6";
+        public const string GameVersion = "1.1.1";
+        /// Since 1.1.0 the game names world folders per play mode (MoonSlotFamilies.Slot): the server plays Normal worlds.
+        public static string SlotFolder => (WorldMode == 2 ? "slot-creative-" : "slot-normal-") + Slot;
         public const int Protocol = 3;
         public const int SessionTimeoutSeconds = 45; // a peer silent this long is dropped
 
@@ -75,6 +81,10 @@ namespace MoonDedicated
             Slot = Int("MOON_SLOT", 1, 1, 5);
             AutosaveMinutes = Int("MOON_AUTOSAVE_MINUTES", 10, 0, 1440);
             ServerFps = Int("MOON_SERVER_FPS", 30, 10, 120);
+            WorldMode = Env("MOON_WORLD_MODE").Trim().ToLowerInvariant() switch { "grind" or "research" => 3, "creative" => 2, _ => 1 };
+            WorldSize = Env("MOON_WORLD_SIZE").Trim().ToLowerInvariant() switch { "small" or "easy" => 1, "large" or "hard" => 2, _ => 0 };
+            WorldDifficulty = Env("MOON_WORLD_DIFFICULTY").Trim().ToLowerInvariant() switch { "relaxed" => 1, "challenging" => 2, _ => 0 };
+            if (Env("MOON_WORLD_NAME").Trim().Length > 0) WorldName = Env("MOON_WORLD_NAME").Trim();
             foreach (var m in Env("MOON_REQUIRED_MODS").Split(new[] { ',', ';', '\n' }, StringSplitOptions.RemoveEmptyEntries))
             {
                 var r = ModReq.Parse(m);

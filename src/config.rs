@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 pub const APP_ID: u32 = 5335510;
-pub const SUPPORTED_GAME: &str = "1.0.6";
+pub const SUPPORTED_GAME: &str = "1.1.1";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ModReq {
@@ -96,6 +96,14 @@ pub struct Settings {
     pub steam_listing: bool,
     /// Pause JOONAS / robot vacuums while 0 players are connected (default off).
     pub pause_joonas_when_empty: bool,
+    /// Rules of a newly created world (game 1.1+): normal, grind (research tree) or creative.
+    pub world_mode: String,
+    /// Size of a newly created world: small, medium or large.
+    pub world_size: String,
+    /// Difficulty of a newly created world: standard, relaxed or challenging.
+    pub world_difficulty: String,
+    /// Name of a newly created world.
+    pub world_name: String,
     /// Frame cap of the headless game (steady simulation pacing; 30 like the reference setup).
     pub server_fps: u32,
 }
@@ -127,6 +135,10 @@ impl Default for Settings {
             steam_redist_dir: PathBuf::new(),
             steam_listing: false,
             pause_joonas_when_empty: false,
+            world_mode: "normal".into(),
+            world_size: "medium".into(),
+            world_difficulty: "standard".into(),
+            world_name: "Dedicated server".into(),
             server_fps: 30,
         }
     }
@@ -273,6 +285,15 @@ pub fn parse_steam_ids(text: &str) -> Result<Vec<u64>, String> {
     Ok(ids)
 }
 
+fn one_of(key: &str, v: &str, allowed: &[&str]) -> Result<String, String> {
+    let v = v.trim().to_ascii_lowercase();
+    if allowed.contains(&v.as_str()) {
+        Ok(v)
+    } else {
+        Err(format!("{key} must be one of: {}", allowed.join(", ")))
+    }
+}
+
 fn parse_bool(key: &str, v: &str) -> Result<bool, String> {
     match v.trim().to_ascii_lowercase().as_str() {
         "1" | "true" | "yes" | "on" => Ok(true),
@@ -323,6 +344,10 @@ pub const KEYS: &[&str] = &[
     "MOON_STEAM_LISTING",
     "MOON_PAUSE_JOONAS_WHEN_EMPTY",
     "MOON_SERVER_FPS",
+    "MOON_WORLD_MODE",
+    "MOON_WORLD_SIZE",
+    "MOON_WORLD_DIFFICULTY",
+    "MOON_WORLD_NAME",
 ];
 
 impl Settings {
@@ -404,6 +429,16 @@ impl Settings {
                 "MOON_STEAM_LISTING" => self.steam_listing = parse_bool(k, v)?,
                 "MOON_PAUSE_JOONAS_WHEN_EMPTY" => self.pause_joonas_when_empty = parse_bool(k, v)?,
                 "MOON_EXTRA_ARGS" => self.extra_args = split_extra_args(v)?,
+                "MOON_WORLD_MODE" if !v.trim().is_empty() => {
+                    self.world_mode = one_of(k, v, &["normal", "grind", "creative"])?
+                }
+                "MOON_WORLD_SIZE" if !v.trim().is_empty() => {
+                    self.world_size = one_of(k, v, &["small", "medium", "large"])?
+                }
+                "MOON_WORLD_DIFFICULTY" if !v.trim().is_empty() => {
+                    self.world_difficulty = one_of(k, v, &["standard", "relaxed", "challenging"])?
+                }
+                "MOON_WORLD_NAME" if !v.trim().is_empty() => self.world_name = v.trim().into(),
                 _ => {}
             }
         }
@@ -502,6 +537,13 @@ impl Settings {
                     "0".into()
                 },
             ),
+            ("MOON_WORLD_MODE".into(), self.world_mode.clone()),
+            ("MOON_WORLD_SIZE".into(), self.world_size.clone()),
+            (
+                "MOON_WORLD_DIFFICULTY".into(),
+                self.world_difficulty.clone(),
+            ),
+            ("MOON_WORLD_NAME".into(), self.world_name.clone()),
         ]
     }
 
@@ -515,6 +557,10 @@ impl Settings {
             ),
             format!("max players     : {}", self.max_players),
             format!("save slot       : {}", self.save_slot),
+            format!(
+                "new world       : {} '{}', {} moon, {}",
+                self.world_mode, self.world_name, self.world_size, self.world_difficulty
+            ),
             format!(
                 "password        : {}",
                 if self.password_enabled() {
@@ -669,6 +715,13 @@ MOON_STEAM_LISTING=false
 MOON_PAUSE_JOONAS_WHEN_EMPTY=false
 # Frame cap of the headless game (10-120). Steady pacing keeps the simulation in step with players.
 MOON_SERVER_FPS=30
+# Rules used when the save slot is empty and a new world is created (game 1.1+):
+# normal (no research), grind (equipment needs lab research) or creative. Existing worlds keep their rules.
+MOON_WORLD_MODE=normal
+# small | medium | large ; standard | relaxed | challenging (challenging needs medium or large)
+MOON_WORLD_SIZE=medium
+MOON_WORLD_DIFFICULTY=standard
+MOON_WORLD_NAME=Dedicated server
 # Linux only: wine binary used to run the Windows game, and the seconds allowed for a clean stop.
 MOON_WINE=wine
 MOON_STOP_TIMEOUT=120

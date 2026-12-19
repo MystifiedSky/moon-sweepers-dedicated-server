@@ -2,7 +2,7 @@
 
 ## Requirements
 
-- An owned Steam copy of **Moon Sweepers 1.0.5** on **Windows x64**.
+- An owned Steam copy of **Moon Sweepers 1.1.1** on **Windows x64**.
 - **Steam running and online** when joining a server.
 - **BepInEx 6, Unity IL2CPP, Windows x64**. Use the build specified by the [Moon Sweepers BepInEx Patcher](https://www.nexusmods.com/moonsweepers/mods/9); Mono and CoreCLR loader packages are not interchangeable with the IL2CPP package.
 - The [Moon Sweepers BepInEx Patcher](https://www.nexusmods.com/moonsweepers/mods/9), installed separately. Keep it installed alongside the compatibility patcher included here.

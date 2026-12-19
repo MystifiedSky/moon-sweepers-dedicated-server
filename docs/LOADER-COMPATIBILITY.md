@@ -1,6 +1,6 @@
 # Loader compatibility
 
-The kit includes `mod/MoonLoaderCompatibility.dll`, installed under `BepInEx/patchers/MoonDedicated/`. It supplements BepInEx 6 IL2CPP and the Moon Sweepers Nexus patcher; keep both prerequisites installed. The tested target is Moon Sweepers 1.0.5 on Unity 6000.6, with BepInEx be.793 and Nexus patcher 1.0.2.
+The kit includes `mod/MoonLoaderCompatibility.dll`, installed under `BepInEx/patchers/MoonDedicated/`. It supplements BepInEx 6 IL2CPP and the Moon Sweepers Nexus patcher; keep both prerequisites installed. The tested target is Moon Sweepers 1.1.1 on Unity 6000.6.0f1 (also used by 1.0.5), with BepInEx be.793 and Nexus patcher 1.0.2.
 
 The patcher addresses two observed loader problems before the normal plugins start:
 
