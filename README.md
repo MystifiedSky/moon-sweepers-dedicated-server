@@ -2,6 +2,8 @@
 
 An unofficial dedicated server for **Moon Sweepers 1.0.5**, with a server browser **inside the game**. Host on your own PC or manage a server through the **AMP control panel**. Server packages are available for Windows and Linux. The host runs the real game headlessly and uses an anonymous Steam game-server identity.
 
+![JOIN SERVER in the main menu](docs/images/main-menu-join-server.jpg)
+
 You must own Moon Sweepers. Game files, BepInEx and the game patcher are **not bundled**. This project is not affiliated with the game's developers or Valve.
 
 ## Choose a download
@@ -57,7 +59,11 @@ When upgrading, close the game first and keep only one active copy of each inclu
 
 ### Connect
 
-Choose **Add server**, enter a label and the host's address, such as `play.example.com:27026`, then save. Select the entry, refresh its details and choose **Join server**. Enter a password if the server requires one.
+![The dedicated server browser](docs/images/server-browser.jpg)
+
+**JOIN SERVER** opens a screen built with the game's own menu kit, like *Saved worlds*. Choose **Add server**, enter a name and the host's address, such as `play.example.com:27026`, then **Save**. Every saved server is checked when the screen opens (players, game version, password, status); **Refresh** checks them again. Select a server and choose **JOIN**: if it needs a password, a prompt asks for it. A loader shows the connection steps and goes away with the reason if the join fails; **Cancel join** stops it. **Delete** asks for a second click. **BACK** or Escape returns to the main menu.
+
+If the game's menu kit is not available (for example after a game update renamed it), the mod falls back to its plain IMGUI browser; `MOON_BROWSER_IMGUI=1` forces that fallback.
 
 The browser, saved list and connection controls run inside the mod. No separate program needs to be open. The host supplies the address; there is no automatic public directory. **JOIN GAME** continues to use the original Steam lobby system. Required mods and versions are checked again by the server.
 

@@ -106,11 +106,13 @@ namespace MoonDedicated
         }
 
         // ------------------------------------------------------------------ result file for the server browser
-        public static void ClearNotice() => LastNotice = "";
+        public static void ClearNotice() { LastNotice = ""; LastFailed = false; }
+        public static bool LastFailed { get; private set; }
         public static string LastNotice { get; private set; } = "";
         static void Result(bool ok, string message, params string[] details)
         {
             LastNotice = message + (details.Length > 0 ? " — " + string.Join("; ", details) : "");
+            LastFailed = !ok;
             try
             {
                 File.WriteAllText(Path.Combine(Cfg.ModDir, "last-join.json"),
