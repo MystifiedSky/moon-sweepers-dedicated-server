@@ -132,7 +132,7 @@ namespace MoonDedicated
             quitAfterDrain |= quit;
             if (Leaving) return;
             goodbyeSent = goodbyeAck = leaveFailed = false;
-            Leaving = true; leaveStarted = Environment.TickCount64; leaveQuietSince = 0;
+            Leaving = true; leaveStarted = Environment.TickCount64; leaveQuietSince = 0; lastPendingWhy = "";
             phase = "finishing-sync";
             LastNotice = "Finishing server synchronization...";
             var crew = Il2.Invoke(Game.M_CrewInstance, IntPtr.Zero);
@@ -159,6 +159,7 @@ namespace MoonDedicated
             return Il2.Int(count);
         }
 
+        static string lastPendingWhy = "";
         static void DrainLeave(long now)
         {
             if (goodbyeSent) {
@@ -169,16 +170,19 @@ namespace MoonDedicated
             var crew = Il2.Invoke(Game.M_CrewInstance, IntPtr.Zero);
             var world = crew == IntPtr.Zero ? IntPtr.Zero : Il2.GetRef(crew, Game.F_CrewBound);
             bool pending = crew == IntPtr.Zero || world == IntPtr.Zero;
+            var why = new List<string>();
+            if (pending) why.Add(crew == IntPtr.Zero ? "no crew session" : "crew not bound to a world");
             if (!pending)
             {
                 leaveFailed |= !Il2.TryInvoke(Il2.Method(Game.KCrew, "FlushStroke", 0), crew, out _);
                 var outgoing = Il2.Field(Game.KCrew, "hasOutgoing");
                 if (outgoing == IntPtr.Zero) { pending = true; leaveFailed = true; }
                 else pending = Il2.GetField<byte>(crew, outgoing) != 0;
-                foreach (string field in new[] { "dustAsk", "dustAsking", "dustServe", "dustRetry" }) pending |= NativeCount(crew, field) > 0;
+                if (pending) why.Add("hasOutgoing");
+                foreach (string field in new[] { "dustAsk", "dustAsking", "dustServe", "dustRetry" }) { int n = NativeCount(crew, field); if (n > 0) { pending = true; why.Add(field + "=" + n); } }
                 if (!Il2.TryInvoke(Il2.Method(Game.KWorld, "get_PendingToolStrokes", 0), world, out var count) || count == IntPtr.Zero) { leaveFailed = true; pending = true; }
-                else pending |= Il2.Int(count) > 0;
-                pending |= CleaningSync.RepairFailed;
+                else if (Il2.Int(count) > 0) { pending = true; why.Add("PendingToolStrokes=" + Il2.Int(count)); }
+                if (CleaningSync.RepairFailed) { pending = true; why.Add("RepairFailed"); }
             }
             // Public SteamNetConnectionRealTimeStatus_t ABI: reliable bytes at
             // offsets 40 (queued) and 44 (sent, not acknowledged). Checking only
@@ -186,7 +190,12 @@ namespace MoonDedicated
             byte* identity = stackalloc byte[Steam.IdentitySize]; Steam.MakeIdentity(identity, serverId);
             byte* status = stackalloc byte[512]; new Span<byte>(status, 512).Clear();
             int state = Steam.MsgInfo(Steam.ClientMessages, identity, IntPtr.Zero, status);
-            pending |= state != 3 || *(int*)(status + 40) != 0 || *(int*)(status + 44) != 0;
+            if (state != 3 || *(int*)(status + 40) != 0 || *(int*)(status + 44) != 0)
+            {
+                pending = true;
+                why.Add("steam state=" + state + " queued=" + *(int*)(status + 40) + " unacked=" + *(int*)(status + 44));
+            }
+            if (why.Count > 0) lastPendingWhy = string.Join(", ", why);
             if (pending) leaveQuietSince = 0;
             else if (leaveQuietSince == 0) leaveQuietSince = now;
             bool ready = now - leaveStarted >= 1000 && leaveQuietSince != 0 && now - leaveQuietSince >= 500;
@@ -211,7 +220,7 @@ namespace MoonDedicated
             var world = crew == IntPtr.Zero ? IntPtr.Zero : Il2.GetRef(crew, Game.F_CrewBound);
             NativeSyncDiagnostics.Capture(world, "client-leave-drained");
             Leaving = false; quitAfterDrain = false;
-            if (leaveFailed) Log.Warn("Leaving before synchronization was confirmed: native or reliable messages remain pending");
+            if (leaveFailed) Log.Warn("Leaving before synchronization was confirmed: native or reliable messages remain pending (last: " + (lastPendingWhy.Length > 0 ? lastPendingWhy : "none") + ", goodbye acknowledged: " + goodbyeAck + ")");
             else Log.Info("Native tool strokes and reliable messages drained before leaving");
             executingLeave = true;
             try { if (quit) originalQuit(IntPtr.Zero); else originalReturnToMenu(IntPtr.Zero); }

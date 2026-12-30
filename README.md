@@ -163,7 +163,7 @@ What this release changes in the mod for 1.1:
 * **World creation**: new worlds are created with the game's own `MoonSaveSlots.TryCreate` and `MoonSaveSlots.Mode`, using `MOON_WORLD_*`. Before this, the server loaded an empty slot directly and the game created a world **without** `world.json`, played with Legacy (1.0) rules: open supply wall, no research tree, no milestones.
 * **Linux manager**: Windows paths reported by the mod under Wine (`\\?\Z:\...`) are translated, so backups work.
 
-Known gaps (being worked on): the new 1.1 systems run in the real game on the host, but the headless server has no local player and the mod short-circuits some local-player code; capsule throwing and other new interactions still need multi-player testing. A world created by an earlier server build (no `world.json`) keeps Legacy rules; the server logs a warning for it.
+Known gaps (being worked on): the new 1.1 systems run in the real game on the host, but the headless server has no local player and the mod short-circuits some local-player code; capsule throwing and other new interactions still need multi-player testing. `MOON_TRACE_CREW=1` logs the host's decisions for these systems. A world created by an earlier server build (no `world.json`) keeps Legacy rules; the server logs a warning for it.
 
 ## Saves, backups and upgrades
 

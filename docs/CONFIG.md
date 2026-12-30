@@ -40,5 +40,6 @@ Console lines the manager prints (used by AMP's regular expressions): `[moon-ds]
 
 | Variable | Meaning |
 |---|---|
+| `MOON_TRACE_CREW=1` | The mod logs the host's crew decisions added in game 1.1 (capsule carry/throw/flight/collect, deposits, custody, intake messages, vehicles, belts, research, dust launch, recovery boxes, creative tools) to `BepInEx/moon-ds/server.log`, prefixed `[trace]`. Read-only: every traced method still runs unchanged. |
 | `MOON_VALIDATE_ONLY=1` | Install every hook, report, roll back and exit without starting a world. |
 
