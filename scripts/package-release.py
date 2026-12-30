@@ -20,7 +20,14 @@ def archive(path, files, version, version_path="VERSION.txt"):
         for directory in directories:
             bundle.writestr(directory, "")
         for source, target in files:
-            bundle.write(source, target)
+            if target in ("moon-ds", "moon-server"):
+                # Preserve Linux executable permissions even when cross-packaging.
+                info = zipfile.ZipInfo.from_file(source, target)
+                info.create_system = 3
+                info.external_attr = 0o100755 << 16
+                bundle.writestr(info, source.read_bytes(), zipfile.ZIP_DEFLATED)
+            else:
+                bundle.write(source, target)
         bundle.writestr(version_path, version + "\n")
     with zipfile.ZipFile(path) as bundle:
         bad = bundle.testzip()

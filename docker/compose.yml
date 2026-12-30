@@ -10,16 +10,18 @@ services:
     stdin_open: true   # moon-ds console: `docker attach` then type help / status / save / stop
     tty: true
     stop_grace_period: 150s   # SIGTERM = save + backup + exit
+    # Only override server.properties when the host supplies a value.
     environment:
-      MOON_SERVER_NAME: ${MOON_SERVER_NAME:-Moon Sweepers Dedicated Server}
-      MOON_SERVER_PASSWORD: ${MOON_SERVER_PASSWORD:-}
-      MOON_MAX_PLAYERS: ${MOON_MAX_PLAYERS:-8}
-      MOON_AUTOSAVE_MINUTES: ${MOON_AUTOSAVE_MINUTES:-10}
-      MOON_SERVER_FPS: ${MOON_SERVER_FPS:-30}
-      MOON_WORLD_MODE: ${MOON_WORLD_MODE:-normal}   # new worlds only: normal | grind | creative
-      MOON_WORLD_SIZE: ${MOON_WORLD_SIZE:-medium}
-      MOON_WORLD_DIFFICULTY: ${MOON_WORLD_DIFFICULTY:-standard}
-      MOON_WORLD_NAME: ${MOON_WORLD_NAME:-Dedicated server}
+      MOON_TRACE_CREW:
+      MOON_SERVER_NAME:
+      MOON_SERVER_PASSWORD:
+      MOON_MAX_PLAYERS:
+      MOON_AUTOSAVE_MINUTES:
+      MOON_SERVER_FPS:
+      MOON_WORLD_MODE:
+      MOON_WORLD_SIZE:
+      MOON_WORLD_DIFFICULTY:
+      MOON_WORLD_NAME:
     ports:
       - "27025:27025/udp"
       - "27026:27026/udp"

@@ -17,6 +17,12 @@ def module(name):
 
 
 class Releases(unittest.TestCase):
+    def test_docker_startup_defaults(self):
+        self.assertNotIn(b"\r", (ROOT / "docker/entrypoint.sh").read_bytes())
+        compose = (ROOT / "docker/compose.yml").read_text()
+        for key in ("MOON_SERVER_PASSWORD", "MOON_WORLD_MODE", "MOON_TRACE_CREW"):
+            self.assertIn(f"      {key}:", compose.splitlines())
+
     def test_stamping_keeps_client_and_server_versions_equal(self):
         with tempfile.TemporaryDirectory() as folder:
             root = pathlib.Path(folder)
@@ -48,6 +54,11 @@ class Releases(unittest.TestCase):
                 path = root / "dist" / name
                 with zipfile.ZipFile(path) as bundle:
                     self.assertFalse(any("craft" in p or p.startswith("server/") or "private" in p for p in bundle.namelist()))
+                    if name == "moon-ds-linux-x86_64.zip":
+                        for binary in ("moon-ds", "moon-server"):
+                            info = bundle.getinfo(binary)
+                            self.assertEqual(info.create_system, 3)
+                            self.assertEqual(info.external_attr >> 16, 0o100755)
                     if name == "moon-client.zip":
                         self.assertFalse(any(p.endswith(".exe") for p in bundle.namelist()))
                         expected = {

@@ -96,6 +96,7 @@ pub struct Settings {
     pub steam_listing: bool,
     /// Pause JOONAS / robot vacuums while 0 players are connected (default off).
     pub pause_joonas_when_empty: bool,
+    pub trace_crew: bool,
     /// Rules of a newly created world (game 1.1+): normal, grind (research tree) or creative.
     pub world_mode: String,
     /// Size of a newly created world: small, medium or large.
@@ -135,6 +136,7 @@ impl Default for Settings {
             steam_redist_dir: PathBuf::new(),
             steam_listing: false,
             pause_joonas_when_empty: false,
+            trace_crew: false,
             world_mode: "normal".into(),
             world_size: "medium".into(),
             world_difficulty: "standard".into(),
@@ -343,6 +345,7 @@ pub const KEYS: &[&str] = &[
     "MOON_STEAM_REDIST_DIR",
     "MOON_STEAM_LISTING",
     "MOON_PAUSE_JOONAS_WHEN_EMPTY",
+    "MOON_TRACE_CREW",
     "MOON_SERVER_FPS",
     "MOON_WORLD_MODE",
     "MOON_WORLD_SIZE",
@@ -427,6 +430,7 @@ impl Settings {
                     self.server_fps = parse_num(k, v, 10u32, 120)?
                 }
                 "MOON_STEAM_LISTING" => self.steam_listing = parse_bool(k, v)?,
+                "MOON_TRACE_CREW" => self.trace_crew = parse_bool(k, v)?,
                 "MOON_PAUSE_JOONAS_WHEN_EMPTY" => self.pause_joonas_when_empty = parse_bool(k, v)?,
                 "MOON_EXTRA_ARGS" => self.extra_args = split_extra_args(v)?,
                 "MOON_WORLD_MODE" if !v.trim().is_empty() => {
@@ -538,6 +542,10 @@ impl Settings {
                 },
             ),
             ("MOON_WORLD_MODE".into(), self.world_mode.clone()),
+            (
+                "MOON_TRACE_CREW".into(),
+                u8::from(self.trace_crew).to_string(),
+            ),
             ("MOON_WORLD_SIZE".into(), self.world_size.clone()),
             (
                 "MOON_WORLD_DIFFICULTY".into(),
@@ -713,6 +721,8 @@ MOON_STEAM_REDIST_DIR=
 MOON_STEAM_LISTING=false
 # Pause JOONAS / robot vacuums while 0 players are connected (off by default).
 MOON_PAUSE_JOONAS_WHEN_EMPTY=false
+# Log host crew decisions for troubleshooting.
+MOON_TRACE_CREW=false
 # Frame cap of the headless game (10-120). Steady pacing keeps the simulation in step with players.
 MOON_SERVER_FPS=30
 # Rules used when the save slot is empty and a new world is created (game 1.1+):
@@ -748,6 +758,19 @@ mod tests {
         let mut s = Settings::default();
         s.apply(&m).unwrap();
         assert!(!s.password_enabled() && !s.allowlist_enabled());
+    }
+
+    #[test]
+    fn crew_trace_is_opt_in_and_forwarded_as_a_digit() {
+        let mut s = Settings::default();
+        for (value, expected) in [("", "0"), ("true", "1"), ("off", "0"), ("1", "1")] {
+            s.apply(&parse_properties(&format!("MOON_TRACE_CREW={value}")))
+                .unwrap();
+            assert!(s
+                .child_env()
+                .contains(&("MOON_TRACE_CREW".into(), expected.into())));
+        }
+        assert!(s.apply(&parse_properties("MOON_TRACE_CREW=typo")).is_err());
     }
 
     #[test]
