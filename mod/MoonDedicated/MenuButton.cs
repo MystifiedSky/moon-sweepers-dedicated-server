@@ -14,6 +14,7 @@ namespace MoonDedicated
         static IntPtr actionPointer;
         static nuint menuHandle;
         public static int RowsAdded { get; private set; }
+        public static IntPtr MenuPointer => Il2.Target(menuHandle);
         public static string LastError { get; private set; } = "";
 
         public static void Install()

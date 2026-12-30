@@ -15,7 +15,7 @@ namespace MoonDedicated
     // plugin build independent of copyrighted/generated game assemblies.
     public static unsafe class InGameBrowser
     {
-        sealed class Entry { public string name { get; set; } = ""; public string address { get; set; } = ""; public bool favorite { get; set; } }
+        internal sealed class Entry { public string name { get; set; } = ""; public string address { get; set; } = ""; public bool favorite { get; set; } }
         sealed class Store { public string game_dir { get; set; } = ""; public List<Entry> servers { get; set; } = new List<Entry>(); }
         [StructLayout(LayoutKind.Sequential)] struct Rect { public float x,y,w,h; public Rect(float x,float y,float w,float h) { this.x=x;this.y=y;this.w=w;this.h=h; } }
         static Store store = new Store();
@@ -38,6 +38,61 @@ namespace MoonDedicated
         [StructLayout(LayoutKind.Sequential)] struct Color { public float r,g,b,a; public Color(float r,float g,float b,float a=1) {this.r=r;this.g=g;this.b=b;this.a=a;} }
 
         public static bool IsOpen { get; private set; }
+        static bool native;
+        // ---- state and actions shared with NativeBrowser (the game-styled screen)
+        internal static List<Entry> Servers => store.servers;
+        internal static int Version { get; private set; }
+        internal static int Selected => selected;
+        internal static bool Editing => editing;
+        internal static int EditIndex => editIndex;
+        internal static Entry EditEntry => editIndex >= 0 && editIndex < store.servers.Count ? store.servers[editIndex] : null;
+        internal static bool Connecting => connecting;
+        internal static string ConnectingTo { get; private set; } = "";
+        internal static Dictionary<string, ServerQuery> Results => results;
+        internal static string Status { get => status; set => status = value; }
+        static readonly Queue<string> pendingQueries = new Queue<string>();
+        static readonly Dictionary<string, string> queryErrors = new Dictionary<string, string>();
+        internal static string QueryError(string a) => queryErrors.TryGetValue(a, out var e) ? e : null;
+        internal static bool Querying(string a) => (query != null && queryAddress == a) || pendingQueries.Contains(a);
+        internal static void Select(int i) { if (i < 0 || i >= store.servers.Count) return; selected = i; password = ""; PasswordPrompt = false; Refresh(); }
+        internal static void StartEdit(int index)
+        {
+            editing = true; editIndex = index >= 0 && index < store.servers.Count ? index : -1;
+            label = editIndex >= 0 ? store.servers[editIndex].name : ""; address = editIndex >= 0 ? store.servers[editIndex].address : "";
+            status = editIndex >= 0 ? "Edit the saved name or host address." : "Enter the address supplied by the server host.";
+        }
+        internal static void CancelEdit() { editing = false; status = ""; }
+        internal static void SaveEdit(string name, string addr) { label = name ?? ""; address = addr ?? ""; CommitEdit(); }
+        internal static void ToggleFavourite() { if (selected < 0 || selected >= store.servers.Count) return; store.servers[selected].favorite = !store.servers[selected].favorite; Save(); Version++; }
+        static int confirmDelete = -1; static long confirmDeleteAt;
+        internal static bool ConfirmingDelete => confirmDelete == selected && selected >= 0 && Environment.TickCount64 - confirmDeleteAt < 4000;
+        internal static void DeleteSelected()
+        {
+            if (selected < 0 || selected >= store.servers.Count) return;
+            if (!ConfirmingDelete) { confirmDelete = selected; confirmDeleteAt = Environment.TickCount64; status = "Click Delete again to remove " + store.servers[selected].name + "."; return; }
+            confirmDelete = -1;
+            var name = store.servers[selected].name;
+            store.servers.RemoveAt(selected); Save(); selected = store.servers.Count > 0 ? Math.Min(selected, store.servers.Count - 1) : -1;
+            page = Math.Min(page, Math.Max(0, (store.servers.Count - 1) / 6)); password = ""; Version++; status = name + " removed.";
+        }
+        internal static void RefreshAll()
+        {
+            foreach (var e in store.servers) if (!pendingQueries.Contains(e.address) && !(query != null && queryAddress == e.address)) pendingQueries.Enqueue(e.address);
+            status = "Checking " + store.servers.Count + " server(s)...";
+        }
+        internal static void JoinSelected(string pass)
+        {
+            if (selected < 0 || selected >= store.servers.Count) { status = "Select a server first."; return; }
+            var entry = store.servers[selected];
+            if (!results.TryGetValue(entry.address, out var q)) { status = "Checking the server; try again in a moment."; Refresh(); return; }
+            if (Environment.TickCount64 - queriedAt.GetValueOrDefault(entry.address) > 30000) { status = "Details expired; checking again. Press JOIN once they are updated."; Refresh(); return; }
+            if (q.Password && string.IsNullOrEmpty(pass)) { PasswordPrompt = true; PromptServer = q.Name; status = ""; return; }
+            PasswordPrompt = false; password = pass ?? ""; Join(q);
+        }
+        internal static bool PasswordPrompt { get; private set; }
+        internal static string PromptServer { get; private set; } = "";
+        internal static void CancelPassword() { PasswordPrompt = false; status = ""; }
+        internal static void CancelJoin() { PlayerClient.CancelJoin(); connecting = false; status = "Connection cancelled."; }
         public static int DrawCount { get; private set; }
         public static string LastError { get; private set; } = "";
         static float scale, left, top;
@@ -74,10 +129,11 @@ namespace MoonDedicated
             if (!Game.InMenu() || Game.Loading()) return;
             Load(); password = ""; status = "Select a saved server or add a host address. Query port defaults to 27026.";
             selected = store.servers.Count > 0 ? 0 : -1; page = 0; editing = false;
-            IsOpen = true; connecting = false; MenuButton.ShowHome(false);
-            if (selected >= 0) Refresh();
+            IsOpen = true; connecting = false; MenuButton.ShowHome(false); Version++;
+            native = Environment.GetEnvironmentVariable("MOON_BROWSER_IMGUI") != "1" && NativeBrowser.Open();
+            if (native) RefreshAll(); else if (selected >= 0) Refresh();
         }
-        public static void Close() { IsOpen = false; connecting = false; password = ""; editing = false; MenuButton.ShowHome(true); }
+        public static void Close() { PasswordPrompt = false; if (native) NativeBrowser.Hide(); native = false; IsOpen = false; connecting = false; password = ""; editing = false; pendingQueries.Clear(); MenuButton.ShowHome(true); }
         static void Load()
         {
             loadError = "";
@@ -104,7 +160,7 @@ namespace MoonDedicated
         static void Refresh()
         {
             if (selected < 0 || selected >= store.servers.Count) return;
-            if (query != null) { status = "A query is already running; please wait."; return; }
+            if (query != null) { var a = store.servers[selected].address; if (!pendingQueries.Contains(a) && queryAddress != a) pendingQueries.Enqueue(a); return; }
             queryAddress = store.servers[selected].address;
             results.Remove(queryAddress); queriedAt.Remove(queryAddress);
             query = ServerQuery.Fetch(queryAddress); status = "Querying " + queryAddress + "...";
@@ -112,9 +168,17 @@ namespace MoonDedicated
         static void Pump()
         {
             if (connecting && PlayerClient.LastNotice.Length > 0) status = PlayerClient.LastNotice;
+            if (connecting && PlayerClient.LastFailed) connecting = false;
+            if (query == null && pendingQueries.Count > 0)
+            {
+                queryAddress = pendingQueries.Dequeue();
+                try { results.Remove(queryAddress); queryErrors.Remove(queryAddress); query = ServerQuery.Fetch(queryAddress); }
+                catch (Exception e) { queryErrors[queryAddress] = "Bad address"; status = queryAddress + ": " + e.Message; query = null; }
+                return;
+            }
             if (query == null || !query.IsCompleted) return;
-            try { results[queryAddress] = query.GetAwaiter().GetResult(); queriedAt[queryAddress] = Environment.TickCount64; status = "Server details updated."; }
-            catch (Exception e) { status = "Query failed: " + e.Message; }
+            try { results[queryAddress] = query.GetAwaiter().GetResult(); queriedAt[queryAddress] = Environment.TickCount64; queryErrors.Remove(queryAddress); if (!connecting) status = "Server details updated."; }
+            catch (Exception e) { queryErrors[queryAddress] = "Offline"; if (!connecting) status = queryAddress + ": " + e.Message; }
             query = null;
         }
         static int Id(float x,float y) => (int)x*1000+(int)y+1;
@@ -203,7 +267,7 @@ namespace MoonDedicated
                 string tmp=Path.Combine(Cfg.ModDir,"connect.json.tmp");
                 File.WriteAllText(tmp,JsonSerializer.Serialize(data)); File.Move(tmp,Path.Combine(Cfg.ModDir,"connect.json"),true);
                 password=""; status="Connecting to " + q.Name + ". " + "The game will load when the server accepts your connection.";
-                connecting=true;
+                connecting=true; ConnectingTo=q.Name;
             } catch(Exception e) { status=e.Message; }
         }
         static List<string> Requirements(ServerQuery q)
@@ -225,6 +289,15 @@ namespace MoonDedicated
             try {
                 if (!Game.InMenu() || Game.InGame() || Game.Loading()) { Close(); return; }
                 DrawCount++; Pump();
+                if (native)
+                {
+                    NativeBrowser.Sync();
+                    var ev = Il2.Invoke(Il2.Method(eventClass, "get_current", 0), IntPtr.Zero);
+                    if (ev != IntPtr.Zero && Il2.Int(Il2.Invoke(Il2.Method(eventClass, "get_type", 0), ev)) == 4
+                        && Il2.Int(Il2.Invoke(Il2.Method(eventClass, "get_keyCode", 0), ev)) == 27) { if (PasswordPrompt) CancelPassword(); else if (editing) CancelEdit(); else Close(); }
+                    LastError = "";
+                    return;
+                }
                 int width=Il2.Int(Il2.Invoke(screenW,IntPtr.Zero)), height=Il2.Int(Il2.Invoke(screenH,IntPtr.Zero));
                 scale=Math.Min(width/1120f,height/740f); left=(width-1100*scale)/2; top=(height-720*scale)/2;
                 Font(); var bounds=R(0,0,1100,720); Fill(bounds,new Color(.055f,.075f,.11f,.99f));
@@ -241,7 +314,11 @@ namespace MoonDedicated
         {
             Label("Server label",30,90,300); label=Field(label,30,125,1030);
             Label("Address (host:query-port, default 27026)",30,180,1000); address=Field(address,30,215,1030);
-            if(Button("Save server",30,285,200)) {
+            if(Button("Save server",30,285,200)) CommitEdit();
+            if(Button("Cancel",250,285,150)) editing=false;
+        }
+        static void CommitEdit()
+        {
                 try {
                     ServerQuery.Address(address); string a=address.Trim();
                     if(editIndex<0 && store.servers.Count>=1024) throw new IOException("Saved-server limit is 1024");
@@ -249,11 +326,9 @@ namespace MoonDedicated
                     Entry previous=editIndex>=0?store.servers[editIndex]:null;
                     var replacement=new Entry { name=string.IsNullOrWhiteSpace(label)?a:label.Trim(),address=a,favorite=previous?.favorite??false };
                     if(editIndex>=0) store.servers[editIndex]=replacement; else store.servers.Add(replacement);
-                    if(Save()) { selected=editIndex>=0?editIndex:store.servers.Count-1; page=selected/6; editing=false; Refresh(); }
+                    if(Save()) { selected=editIndex>=0?editIndex:store.servers.Count-1; page=selected/6; editing=false; Version++; Refresh(); }
                     else if(editIndex>=0) store.servers[editIndex]=previous; else store.servers.RemoveAt(store.servers.Count-1);
                 } catch(Exception e) { status=e.Message; }
-            }
-            if(Button("Cancel",250,285,150)) editing=false;
         }
         static void DrawList()
         {
@@ -262,9 +337,9 @@ namespace MoonDedicated
             if(selected>=0 && selected<store.servers.Count) {
                 var entry=store.servers[selected];
                 if(Button("Edit selected",865,70,210)) { editing=true;editIndex=selected;label=entry.name;address=entry.address;status="Edit the saved label or host address.";return; }
-                if(Button(entry.favorite?"Unfavourite":"Favourite",455,70,170)) { entry.favorite=!entry.favorite;Save(); }
+                if(Button(entry.favorite?"Unfavourite":"Favourite",455,70,170)) { entry.favorite=!entry.favorite;Save();Version++; }
                 if(Button("Delete selected",640,70,210)) {
-                    store.servers.RemoveAt(selected);Save(); selected=-1; page=Math.Min(page,Math.Max(0,(store.servers.Count-1)/6)); password=""; return;
+                    store.servers.RemoveAt(selected);Save(); selected=-1; Version++; page=Math.Min(page,Math.Max(0,(store.servers.Count-1)/6)); password=""; return;
                 }
             }
             if(store.servers.Count==0) Label("No saved servers. Add an address to get started.",30,140,1000);
