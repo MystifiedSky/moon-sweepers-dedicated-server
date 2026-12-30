@@ -43,6 +43,9 @@ namespace MoonDedicated
         public static void Run()
         {
             chunkClass = Game.C("MoonChunkSnapshot"); pageClass = Game.C("MoonPageSnapshot");
+            // Not ported to 1.1.0: MoonChunkSnapshot.refined and MoonCleanMask.Page.bankSnapshot/dataShared were removed.
+            if (Il2.Field(chunkClass, "refined") == IntPtr.Zero)
+                throw new NotSupportedException("Native cleaning checks are not ported to game 1.1.0 yet (snapshot/page layout changed)");
             var maskClass = Game.C("MoonCleanMask");
             var expected = Enumerable.Repeat((byte)255, 257 * 257).ToArray();
             // Three separated narrow marks: the untouched gaps must stay dusty.

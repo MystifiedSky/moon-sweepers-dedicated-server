@@ -20,6 +20,18 @@ namespace MoonDedicated
             Hooks.Method(app, "get_persistentDataPath", 0, (D_Ref0)(_ => Il2.Target(serverPath)));
             string actual = Il2.ReadString(Il2.Invoke(Il2.Method(app, "get_persistentDataPath", 0), IntPtr.Zero));
             if (actual != path) throw new IOException("Could not isolate the server save directory");
+            // 1.1.0: MoonDataMove caches persistentDataPath in a static field from a
+            // [RuntimeInitializeOnLoadMethod(SubsystemRegistration)] method, before plugins load.
+            // MoonSaveSlots builds every slot path from that cache, so redirect it as well.
+            var dataMove = Il2.Class(Il2.Image("Assembly-CSharp.dll"), "MoonCleaners", "MoonDataMove");
+            if (dataMove != IntPtr.Zero)
+            {
+                var cache = Il2.Field(dataMove, "dataFolder");
+                if (cache == IntPtr.Zero) throw new IOException("Could not isolate the server save directory (MoonDataMove.dataFolder not found)");
+                Il2.SetStaticRef(cache, Il2.Target(serverPath));
+                var folder = Il2.ReadString(Il2.Invoke(Il2.Method(dataMove, "get_Folder", 0), IntPtr.Zero));
+                if (folder != path) throw new IOException("Could not isolate the server save directory (MoonDataMove.Folder = " + folder + ")");
+            }
             Log.Info("Server world storage isolated at " + actual);
         }
 

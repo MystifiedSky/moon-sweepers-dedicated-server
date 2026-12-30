@@ -29,7 +29,7 @@ The mod deletes the file as soon as it reads it. The result is written to `BepIn
 * "Joonas" desync: the server runs a steady frame cap (`MOON_SERVER_FPS`, default 30) instead of an uncapped loop, re-applied every 5 s because the game's own frame-pacing code can reset it. If it is not enough, `BepInEx/moon-ds/class-dump.txt` (written on every server start) lists the members of the vehicle, Joonas, crew-session and save classes so the next fix can be written against facts.
 
 ## Files
-Server worlds: `data/world/MoonSessions/slot-N` (the mod redirects the server process's persistent data path before world types load). Server: `data/runtime/state.json` (written by the mod every second), `data/runtime/commands/*.cmd` (written by `moon-ds`), `data/runtime/game.log`, `BepInEx/moon-ds/server.log`, `data/backups/*.zip`.
+Server worlds: `data/world/MoonSessions/slot-normal-N` (the mod redirects the server process's persistent data path before world types load). Server: `data/runtime/state.json` (written by the mod every second), `data/runtime/commands/*.cmd` (written by `moon-ds`), `data/runtime/game.log`, `BepInEx/moon-ds/server.log`, `data/backups/*.zip`.
 Player: `BepInEx/moon-ds/{installed-mods.json,connect.json,last-join.json,client.log}`, browser list in `%APPDATA%\MoonDS\servers.json`.
 
 The manager resolves paths to absolute paths before spawning the game and holds an OS lock for the server lifetime. External `send` commands use a separate manager queue, so stop and backup follow the same sequence as console commands. While a server is running, `moon-ds backup` queues an asynchronous snapshot backup and returns once queued; wait for `BACKUP <file>` in the manager log to confirm completion.

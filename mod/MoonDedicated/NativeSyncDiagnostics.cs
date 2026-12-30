@@ -92,6 +92,10 @@ namespace MoonDedicated
         }
         static void RepairCheck(IntPtr world)
         {
+            // Not ported to 1.1.0: CleanDownTo(raw page) no longer exists; host pages now go through
+            // InstallHostDust(Chunk, int, byte[] packed), which needs PackCrewDustPage-encoded input.
+            if (Il2.Method(Game.KWorld, "CleanDownTo", 3) == IntPtr.Zero)
+                throw new NotSupportedException("repair-check is not ported to game 1.1.0 yet (CleanDownTo was replaced by InstallHostDust)");
             var chunks = Il2.GetRef(world, Il2.Field(Game.KWorld, "chunks"));
             var listClass = Il2.ClassOf(chunks);
             int count = Il2.Int(Il2.Invoke(Il2.Method(listClass, "get_Count", 0), chunks));
