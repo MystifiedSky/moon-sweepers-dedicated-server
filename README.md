@@ -115,9 +115,27 @@ Linux runs the Windows game through **64-bit Wine and Xvfb**. Prepare an owned g
 
 See [Linux installation details](docs/INSTALL.md#host-on-linux) for prerequisites and [all settings](docs/CONFIG.md) for configuration options.
 
+## Host with Docker (Linux)
+
+`docker/` contains an image that bundles `moon-ds`, the compiled mod, Valve's Steamworks redistributable (downloaded anonymously with SteamCMD at build time), Wine and Xvfb. No GPU, no Steam client and no Steam login are needed. The game itself is **never** in the image: mount your own prepared game folder (game + BepInEx 6 IL2CPP + the Nexus patcher).
+
+```sh
+# from the repository root
+docker build -f docker/Dockerfile -t moon-ds .
+# or with compose (also works as a Dokploy/Portainer "compose from git" service)
+cd docker
+GAME_DIR=/srv/moon/game DATA_DIR=/srv/moon/data MOON_SERVER_PASSWORD=change-me docker compose up -d
+```
+
+* `GAME_DIR` is mounted read-write (BepInEx writes its interop cache and logs there). `DATA_DIR` holds the world, backups and the Wine prefix. The container runs as UID 1000.
+* UDP 27025 (game) and 27026 (query) are published. Every `MOON_*` setting can be passed as an environment variable.
+* `docker stop` sends SIGTERM, which `moon-ds` treats as `stop`: the world is saved and backed up first (`stop_grace_period: 150s`).
+* Console commands: `docker exec <container> /opt/moon/moon-ds send save` (`status`, `players`, `backup`, `say <text>`, `kick <steamid>`). On Docker Desktop bind mounts the runtime lock is not visible to `docker exec`, so `send` reports "not running" there; native Docker works.
+* When the game updates, copy the new game files over `GAME_DIR` (keep its `BepInEx/` folder) and restart: the Nexus patcher regenerates interop on the next start.
+
 ## Configure the server
 
-All settings are listed in [docs/CONFIG.md](docs/CONFIG.md); they can be set in `server.properties`, as environment variables or as `--options`. The ones most hosts change:
+All settings are listed in [docs/CONFIG.md](docs/CONFIG.md); they can be set in `server.properties`, as environment variables (Docker, panels) or as `--options`. The ones most hosts change:
 
 ```properties
 MOON_SERVER_NAME=My Moon Sweepers server
@@ -184,7 +202,7 @@ For the cleaning/saving investigation and the exact local tests performed for 0.
 * **Save/backup failure:** retain logs and existing backups. The manager reports failures and exits nonzero after an unconfirmed final save; do not treat that shutdown as a successful backup.
 * **Loader warnings about Class::Init or Unity module preloading:** install both DLLs from the complete release and restart. The compatibility patcher uses Unity's exported metadata API and repairs malformed generated nested-type metadata before loading. Originals remain beside the affected interop DLLs as `.before-moon-repair-<hash>`. Warning/error logging stays enabled. See [loader compatibility details](docs/LOADER-COMPATIBILITY.md).
 
-Windows local hosting, Steam authentication, world download and isolated storage have been exercised. Linux compilation and automated manager/protocol regressions are checked. On game 1.1.1 the Linux/Wine runtime has been exercised (local and on a VPS): startup to READY, external query, one player joining from a Proton client, autosave on leave, console `save`, and graceful stop with backup. AMP deployment, multiple simultaneous players and long-running vehicle/desync behavior still need acceptance testing. The embedded browser supports mouse and keyboard text entry; controller navigation is not implemented.
+Windows local hosting, Steam authentication, world download and isolated storage have been exercised. Linux compilation and automated manager/protocol regressions are checked. On game 1.1.1 the Linux/Wine runtime has been exercised in Docker (local and on a VPS): startup to READY, external query, one player joining from a Proton client, autosave on leave, console `save`, and graceful stop with backup. AMP deployment, multiple simultaneous players and long-running vehicle/desync behavior still need acceptance testing. The embedded browser supports mouse and keyboard text entry; controller navigation is not implemented.
 
 ## Development and automatic releases
 

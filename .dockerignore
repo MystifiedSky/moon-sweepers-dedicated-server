@@ -1,0 +1,5 @@
+target/
+.git/
+mod/**/bin/
+mod/**/obj/
+mod/*.dll

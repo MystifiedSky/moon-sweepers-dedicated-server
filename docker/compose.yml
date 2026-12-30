@@ -1,0 +1,28 @@
+# Local test / Dokploy compose for the Moon Sweepers dedicated server.
+# GAME_DIR: prepared game copy (game + BepInEx 6 IL2CPP + Nexus patcher). DATA_DIR: world, backups, Wine prefix.
+services:
+  moon-ds:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: moon-ds:local
+    restart: unless-stopped
+    stdin_open: true   # moon-ds console: `docker attach` then type help / status / save / stop
+    tty: true
+    stop_grace_period: 150s   # SIGTERM = save + backup + exit
+    environment:
+      MOON_SERVER_NAME: ${MOON_SERVER_NAME:-Moon Sweepers Dedicated Server}
+      MOON_SERVER_PASSWORD: ${MOON_SERVER_PASSWORD:-}
+      MOON_MAX_PLAYERS: ${MOON_MAX_PLAYERS:-8}
+      MOON_AUTOSAVE_MINUTES: ${MOON_AUTOSAVE_MINUTES:-10}
+      MOON_SERVER_FPS: ${MOON_SERVER_FPS:-30}
+      MOON_WORLD_MODE: ${MOON_WORLD_MODE:-normal}   # new worlds only: normal | grind | creative
+      MOON_WORLD_SIZE: ${MOON_WORLD_SIZE:-medium}
+      MOON_WORLD_DIFFICULTY: ${MOON_WORLD_DIFFICULTY:-standard}
+      MOON_WORLD_NAME: ${MOON_WORLD_NAME:-Dedicated server}
+    ports:
+      - "27025:27025/udp"
+      - "27026:27026/udp"
+    volumes:
+      - ${GAME_DIR:?set GAME_DIR}:/srv/moon/game
+      - ${DATA_DIR:?set DATA_DIR}:/srv/moon/data
